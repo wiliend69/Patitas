@@ -384,3 +384,31 @@ cabeza ──────┐                                                  co
 ```
 **Cambios:** `nuevoNodo.siguiente` = `encontrado.siguiente`, `encontrado.siguiente` = `nuevoNodo`. `cola` no cambia (a menos que se inserte después de la cola). `tamanio`++.
 **Complejidad:** O(n) para buscar + O(1) para insertar = O(n).
+
+---
+
+## Tabla comparativa: ListaEnlazada vs Arreglo
+
+| Operación                    | ListaEnlazada (con cabeza y cola) | Arreglo (Array)           |
+|------------------------------|-----------------------------------|---------------------------|
+| **Agregar al final**         | O(1) - usa referencia `cola`      | O(1) amortizado - `push()` |
+| **Agregar al inicio**        | O(1) - usa referencia `cabeza`    | O(n) - `unshift()` mueve todos los elementos |
+| **Acceder a la atención k**  | O(k) - recorre desde cabeza       | O(1) - índice directo `arr[k]` |
+| **Buscar (por condición)**   | O(n) - recorre desde cabeza       | O(n) - recorre con `find()` |
+| **Eliminar la primera**      | O(1) - actualiza `cabeza`         | O(n) - `shift()` mueve todos los elementos |
+
+### Análisis para el caso de uso clínico
+
+**Ventajas de ListaEnlazada:**
+- Inserción al inicio O(1): ideal para digitalizar atenciones antiguas que llegan en papel y deben ir al principio del historial
+- Inserción al final O(1): ideal para registrar nuevas atenciones en tiempo real
+- Eliminación de la primera O(1): útil si se detecta error en la primera atención registrada
+- No hay redimensionamiento de memoria (a diferencia de arrays que copian al crecer)
+
+**Ventajas de Arreglo:**
+- Acceso aleatorio O(1): si se necesita "la 5ª atención" frecuentemente
+- Más cache-friendly (localidad de memoria)
+- API nativa rica (`map`, `filter`, `reduce`, `find`, etc.)
+- Menor overhead de memoria por elemento (sin punteros `siguiente`)
+
+**Conclusión para Patitas:** Como el caso de uso principal es **agregar al final (nuevas atenciones)** y **agregar al inicio (digitalización de papel)**, y rara vez se accede "a la atención número k", la **ListaEnlazada con cabeza y cola** es más adecuada que un arreglo.
