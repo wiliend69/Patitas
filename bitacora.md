@@ -223,3 +223,164 @@ cabeza ──────┐                                              cola �
 | `aArreglo`       | O(n)        | Sí                 |
 | `estaVacia`      | O(1)        | No                 |
 | `obtenerTamanio` | O(1)        | No (usa `tamanio`) |
+| `buscar`         | O(n)        | Sí                 |
+| `insertarDespuesDe` | O(n)     | Sí (busca + O(1) insert) |
+| `eliminar`       | O(n)        | Sí                 |
+
+---
+
+## Diagramas: Cambios de referencias al eliminar (`eliminar`)
+
+### Caso 1: Eliminar la cabeza (primer nodo)
+
+#### Lista con varios nodos
+```
+ANTES:
+cabeza ──────┐                                          cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo B    │────►│ Nodo C    │
+        │ siguiente │     │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘     └───────────┘
+
+DESPUÉS (eliminar Nodo A):
+cabeza ──────┐                                          cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐
+        │ Nodo B    │────►│ Nodo C    │
+        │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘
+```
+**Cambios:** `cabeza` = `cabeza.siguiente`. El nodo A queda huérfano (sin referencias). `tamanio`--.
+**Complejidad:** O(1) - acceso directo a cabeza.
+
+---
+
+#### Lista con 1 solo nodo
+```
+ANTES:
+cabeza ──────┐
+             ▼
+        ┌───────────┐
+        │ Nodo A    │
+        │ siguiente │────► null
+        └───────────┘
+             ▲
+cola ────────┘
+
+DESPUÉS (eliminar el único nodo):
+cabeza = null
+cola = null
+tamanio = 0
+```
+**Cambios:** `cabeza` = `null`, `cola` = `null`. Lista queda vacía. `tamanio` = 0.
+
+---
+
+### Caso 2: Eliminar un nodo intermedio
+
+```
+ANTES:
+cabeza ──────┐                                          cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo B    │────►│ Nodo C    │
+        │ siguiente │     │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘     └───────────┘
+                          ▲
+                      (anterior)
+
+DESPUÉS (eliminar Nodo B):
+cabeza ──────┐                                          cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo C    │
+        │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘
+```
+**Cambios:** `anterior.siguiente` = `actual.siguiente` (saltamos el nodo B). El nodo B queda huérfano. `tamanio`--.
+**Complejidad:** O(n) - debe recorrer desde cabeza hasta encontrar el nodo, guardando referencia al anterior.
+
+---
+
+### Caso 3: Eliminar la cola (último nodo)
+
+```
+ANTES:
+cabeza ──────┐                                          cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo B    │────►│ Nodo C    │
+        │ siguiente │     │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘     └───────────┘
+                          ▲                 ▲
+                      (anterior)          (actual = cola)
+
+DESPUÉS (eliminar Nodo C = cola):
+cabeza ──────┐                                          cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo B    │
+        │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘
+```
+**Cambios:** `anterior.siguiente` = `null`, `cola` = `anterior`. El nodo C queda huérfano. `tamanio`--.
+**Complejidad:** O(n) - **en lista simplemente enlazada no hay referencia al nodo anterior**, hay que recorrer desde cabeza hasta el penúltimo nodo.
+
+---
+
+### ¿Por qué eliminar la cola requiere recorrer la lista?
+
+En una **lista simplemente enlazada**, cada nodo solo tiene referencia al **siguiente** (`siguiente`), no al **anterior**. Para eliminar la cola y actualizar la referencia `cola` al nuevo último nodo, necesitamos acceder al **penúltimo nodo**. Como no tenemos puntero "atrás", la única forma es **recorrer desde la cabeza** hasta encontrar el nodo cuyo `siguiente` es la cola actual.
+
+Esto hace que `eliminar(cola)` sea **O(n)**. En una lista **doblemente enlazada** (con puntero `anterior`), sería O(1).
+
+---
+
+## Diagramas: Insertar después de un nodo (`insertarDespuesDe`)
+
+### Insertar después de la cola (equivale a agregarAlFinal)
+```
+ANTES:
+cabeza ──────┐                                          cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo B    │
+        │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘
+
+DESPUÉS (insertar después de Nodo B = cola):
+cabeza ──────┐                                                  cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo B    │────►│ Nodo C    │
+        │ siguiente │     │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘     └───────────┘
+```
+**Cambios:** `cola.siguiente` = nuevo nodo, `cola` = nuevo nodo. Igual que `agregarAlFinal`.
+**Complejidad:** O(n) para buscar + O(1) para insertar = O(n).
+
+---
+
+### Insertar después de un nodo intermedio
+```
+ANTES:
+cabeza ──────┐                                          cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo B    │────►│ Nodo C    │
+        │ siguiente │     │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘     └───────────┘
+                          ▲
+                      (encontrado)
+
+DESPUÉS (insertar Nodo X después de Nodo B):
+cabeza ──────┐                                                  cola ────────┐
+             ▼                                                    ▼
+        ┌───────────┐     ┌───────────┐     ┌───────────┐     ┌───────────┐
+        │ Nodo A    │────►│ Nodo B    │────►│ Nodo X    │────►│ Nodo C    │
+        │ siguiente │     │ siguiente │     │ siguiente │     │ siguiente │────► null
+        └───────────┘     └───────────┘     └───────────┘     └───────────┘
+```
+**Cambios:** `nuevoNodo.siguiente` = `encontrado.siguiente`, `encontrado.siguiente` = `nuevoNodo`. `cola` no cambia (a menos que se inserte después de la cola). `tamanio`++.
+**Complejidad:** O(n) para buscar + O(1) para insertar = O(n).
