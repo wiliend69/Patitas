@@ -716,3 +716,54 @@ Array - shift 100000:  1842.567 ms   ← ¡MUCHO MÁS LENTO!
 - ✅ Nadie atendido antes de su llegada
 - ✅ Ninguna general mientras haya urgencia esperando
 - ✅ Dentro de cada tipo: orden de llegada (FIFO)
+
+---
+
+## Sistema Deshacer/Rehacer: Dos pilas (LIFO)
+
+### Decisión: Pila con nodos vs arreglo
+
+**Elegí implementar `Pila` con nodos** (reutilizando `Nodo`):
+- `apilar`/`desapilar`/`verTope` son O(1) reales, sin redimensionamiento
+- Coherente con el resto del proyecto (ListaEnlazada, Cola usan nodos)
+- No hay desperdicio de memoria por capacity extra (como en arreglos dinámicos)
+- En JavaScript, `Array.push/pop` también es O(1) amortizado, pero la versión con nodos demuestra el principio LIFO sin "magia" del motor
+
+---
+
+### Secuencia de prueba y traza de pilas
+
+**Acciones de prueba:**
+- A = agregar Vacunación (10/01)
+- B = agregar Control (10/02)
+- C = agregar Limpieza (10/03)
+
+| Paso | Acción | Pila Deshacer (tope → base) | Pila Rehacer (tope → base) | Historial Mascota |
+|------|--------|-----------------------------|----------------------------|-------------------|
+| 1 | `agregar A` | [agregar:A] | [] | A |
+| 2 | `agregar B` | [agregar:B, agregar:A] | [] | A → B |
+| 3 | `eliminar A` | [eliminar:A, agregar:B, agregar:A] | [] | B |
+| 4 | `deshacer` | [agregar:B, agregar:A] | [eliminar:A] | B → A |
+| 5 | `deshacer` | [agregar:A] | [agregar:B, eliminar:A] | A |
+| 6 | `rehacer` | [agregar:B, agregar:A] | [eliminar:A] | A → B |
+| 7 | `agregar C` | [agregar:C, agregar:B, agregar:A] | [] | A → B → C |
+| 8 | `rehacer` | [agregar:C, agregar:B, agregar:A] | [] | A → B → C (sin cambios) |
+
+### Explicación paso a paso
+
+**Paso 1 - agregar A:** Se apila en deshacer. Rehacer vacía.
+**Paso 2 - agregar B:** Se apila en deshacer (encima de A). Rehacer vacía.
+**Paso 3 - eliminar A:** Se apila en deshacer. Historial queda solo B.
+**Paso 4 - deshacer:** Saca "eliminar A" de deshacer, lo revierte (vuelve a agregar A), lo pasa a rehacer.
+**Paso 5 - deshacer:** Saca "agregar B" de deshacer, lo revierte (elimina B), lo pasa a rehacer.
+**Paso 6 - rehacer:** Saca "agregar B" de rehacer, lo vuelve a aplicar, lo pasa a deshacer.
+**Paso 7 - agregar C:** **¡Acción nueva!** Se apila en deshacer y **se vacía completamente la pila de rehacer** (regla del editor).
+**Paso 8 - rehacer:** Pila rehacer vacía → no hace nada, devuelve fallo.
+
+### Reglas implementadas
+
+1. **LIFO estricto:** Solo se puede deshacer/rehacer la última acción.
+2. **Acciones reversibles:** Cada acción guarda suficiente info para revertirla (tipo, mascota, datos de la atención).
+3. **Nueva acción = fin de rama:** Cualquier `agregar` o `eliminar` después de deshacer **vacía la pila de rehacer** (no se puede "rehacer" un futuro alternativo).
+4. **Operaciones seguras:** `deshacer`/`rehacer` en pila vacía devuelven `{exito: false}` sin errores.
+5. **Todas O(1):** `apilar`, `desapilar`, `verTope`, `estaVacia`, `tamanio` no recorren nada.
