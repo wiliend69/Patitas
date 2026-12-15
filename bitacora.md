@@ -572,3 +572,147 @@ Array - shift 100000:  1842.567 ms   ← ¡MUCHO MÁS LENTO!
 **Cola con nodos:** `desencolar()` solo actualiza la referencia `frente` al siguiente nodo. No hay movimiento de datos, no hay copia de memoria. Es O(1) real, no amortizado. El nodo anterior queda huérfano y el garbage collector lo limpiará después.
 
 **Conclusión:** Para colas con muchas operaciones de desencolar (como una sala de espera real), la **implementación con nodos es dramáticamente más eficiente** que `Array.shift()`.
+
+---
+
+## Simulación: Dos colas con prioridad (Urgencias > Generales)
+
+### Datos del sábado (cada atención = 20 min, 1 consultorio)
+
+| Hora | Mascota | Tipo | Motivo |
+|------|---------|------|--------|
+| 8:00 | Toby | General | Control de vacunas |
+| 8:05 | Max | General | Revisión de piel |
+| 8:10 | Luna | Urgencia | Intoxicación |
+| 8:20 | Simón | General | Corte de uñas |
+| 8:25 | Kira | Urgencia | Herida en pata |
+| 8:40 | Nala | General | Desparasitación |
+| 9:00 | Rocky | Urgencia | Dificultad para respirar |
+
+---
+
+### Cálculo manual paso a paso
+
+**Convención:** Tiempo en minutos desde 00:00. 8:00 = 480, 8:05 = 485, etc.
+
+#### Estado inicial (8:00 = 480)
+- Consultorio: LIBRE
+- Urgencias: []
+- Generales: []
+
+**Llegada Toby (480, General)** → Encola en Generales
+- Consultorio libre → **Inicia Toby a las 480 (8:00)**
+- Fin previsto: 500 (8:20)
+
+---
+
+#### 8:05 (485) - Llegada Max (General)
+- Toby en consultorio (termina 500)
+- Max encola en Generales: [Max]
+
+---
+
+#### 8:10 (490) - Llegada Luna (Urgencia)
+- Toby en consultorio (termina 500)
+- Luna encola en Urgencias: [Luna]
+
+---
+
+#### 8:20 (500) - Toby termina
+- Consultorio libre
+- **Urgencias no vacía** → Luna tiene prioridad
+- **Inicia Luna a las 500 (8:20)** - Espera: 500 - 490 = **10 min**
+- Fin previsto: 520 (8:40)
+
+---
+
+#### 8:20 (500) - Llegada Simón (General)
+- Luna en consultorio (termina 520)
+- Simón encola en Generales: [Max, Simón]
+
+---
+
+#### 8:25 (505) - Llegada Kira (Urgencia)
+- Luna en consultorio (termina 520)
+- Kira encola en Urgencias: [Kira]
+
+---
+
+#### 8:40 (520) - Luna termina
+- Consultorio libre
+- **Urgencias no vacía** → Kira tiene prioridad
+- **Inicia Kira a las 520 (8:40)** - Espera: 520 - 505 = **15 min**
+- Fin previsto: 540 (9:00)
+
+---
+
+#### 8:40 (520) - Llegada Nala (General)
+- Kira en consultorio (termina 540)
+- Nala encola en Generales: [Max, Simón, Nala]
+
+---
+
+#### 9:00 (540) - Kira termina
+- Consultorio libre
+- **Urgencias vacía** → Revisar Generales
+- **Inicia Max a las 540 (9:00)** - Espera: 540 - 485 = **55 min**
+- Fin previsto: 560 (9:20)
+
+---
+
+#### 9:00 (540) - Llegada Rocky (Urgencia)
+- Max en consultorio (termina 560)
+- Rocky encola en Urgencias: [Rocky]
+
+---
+
+#### 9:20 (560) - Max termina
+- Consultorio libre
+- **Urgencias no vacía** → Rocky tiene prioridad
+- **Inicia Rocky a las 560 (9:20)** - Espera: 560 - 540 = **20 min**
+- Fin previsto: 580 (9:40)
+
+---
+
+#### 9:40 (580) - Rocky termina
+- Consultorio libre
+- **Urgencias vacía** → Revisar Generales
+- **Inicia Simón a las 580 (9:40)** - Espera: 580 - 500 = **80 min**
+- Fin previsto: 600 (10:00)
+
+---
+
+#### 10:00 (600) - Simón termina
+- Consultorio libre
+- **Urgencias vacía** → Generales: [Nala]
+- **Inicia Nala a las 600 (10:00)** - Espera: 600 - 520 = **80 min**
+- Fin: 620 (10:20)
+
+---
+
+### Resumen orden de atención
+
+| Orden | Mascota | Tipo | Llegada | Inicio atención | Fin | Espera (min) |
+|-------|---------|------|---------|-----------------|-----|--------------|
+| 1 | Toby | General | 8:00 (480) | 8:00 (480) | 8:20 (500) | 0 |
+| 2 | Luna | Urgencia | 8:10 (490) | 8:20 (500) | 8:40 (520) | 10 |
+| 3 | Kira | Urgencia | 8:25 (505) | 8:40 (520) | 9:00 (540) | 15 |
+| 4 | Max | General | 8:05 (485) | 9:00 (540) | 9:20 (560) | 55 |
+| 5 | Rocky | Urgencia | 9:00 (540) | 9:20 (560) | 9:40 (580) | 20 |
+| 6 | Simón | General | 8:20 (500) | 9:40 (580) | 10:00 (600) | 80 |
+| 7 | Nala | General | 8:40 (520) | 10:00 (600) | 10:20 (620) | 80 |
+
+---
+
+### Promedios
+
+**Urgencias (3):** Luna(10) + Kira(15) + Rocky(20) = 45 / 3 = **15.0 min**
+
+**Generales (4):** Toby(0) + Max(55) + Simón(80) + Nala(80) = 215 / 4 = **53.75 min**
+
+---
+
+### Reglas verificadas manualmente
+- ✅ Nadie atendido antes de su llegada
+- ✅ Ninguna general mientras haya urgencia esperando
+- ✅ Dentro de cada tipo: orden de llegada (FIFO)
