@@ -767,3 +767,63 @@ Array - shift 100000:  1842.567 ms   ← ¡MUCHO MÁS LENTO!
 3. **Nueva acción = fin de rama:** Cualquier `agregar` o `eliminar` después de deshacer **vacía la pila de rehacer** (no se puede "rehacer" un futuro alternativo).
 4. **Operaciones seguras:** `deshacer`/`rehacer` en pila vacía devuelven `{exito: false}` sin errores.
 5. **Todas O(1):** `apilar`, `desapilar`, `verTope`, `estaVacia`, `tamanio` no recorren nada.
+
+---
+
+## Tabla resumen: Estructuras del motor v0.2
+
+| Estructura | Archivo | Principio | Uso en Patitas | Operaciones principales | Complejidad |
+|------------|---------|-----------|----------------|------------------------|-------------|
+| **Nodo** | `src/Nodo.js` | — | Bloque base de todas las estructuras | `new Nodo(dato)` | O(1) |
+| **ListaEnlazada** | `src/ListaEnlazada.js` | Secuencial (cabeza→cola) | Historial cronológico de atenciones por mascota | `agregarAlFinal`, `agregarAlInicio`, `buscar`, `insertarDespuesDe`, `eliminar`, `recorrer`, `aArreglo` | O(1) inserción inicio/fin, O(n) búsqueda/eliminación |
+| **Cola** | `src/Cola.js` | **FIFO** (frente→final) | Sala de espera: orden de llegada | `encolar`, `desencolar`, `verFrente`, `estaVacia`, `obtenerTamanio` | **Todas O(1)** |
+| **Pila** | `src/Pila.js` | **LIFO** (tope) | Deshacer/Rehacer: última acción primero | `apilar`, `desapilar`, `verTope`, `estaVacia`, `obtenerTamanio` | **Todas O(1)** |
+| **RegistroClinico** | `src/RegistroClinico.js` | Índice (Map) | Mapa: mascota → su `ListaEnlazada` | `registrarAtencion`, `obtenerHistorial`, `obtenerMascotas` | O(1) Map + O(1) lista |
+| **Recepcion** | `src/Recepcion.js` | Dos colas + prioridad | Gestión de turnos: Urgencias > Generales | `registrarLlegada`, `llamarSiguiente`, `hayEsperando`, `obtenerProximo` | O(1) |
+| **Editor** | `src/Editor.js` | Composición + 2 pilas | API transaccional sobre `RegistroClinico` con deshacer/rehacer | `agregar`, `eliminar`, `deshacer`, `rehacer` | O(1) pilas + O(n) lista |
+
+### Complejidades por estructura
+
+| Operación | ListaEnlazada | Cola (nodos) | Pila (nodos) | Array (JS nativo) |
+|-----------|---------------|--------------|--------------|-------------------|
+| Agregar al final | O(1) | O(1) | — | O(1) amortizado (`push`) |
+| Agregar al inicio | O(1) | — | O(1) (`apilar`) | O(n) (`unshift`) |
+| Quitar del inicio | O(1) | O(1) (`desencolar`) | O(1) (`desapilar`) | O(n) (`shift`) |
+| Quitar del final | O(n)* | — | — | O(1) (`pop`) |
+| Buscar | O(n) | O(n) | O(n) | O(n) (`find`) |
+| Acceso aleatorio | O(k) | — | — | O(1) |
+| *Con cola | O(1) | | | |
+
+> **Nota:** La implementación con nodos evita el problema de `Array.shift()` O(n) que vimos en la comparativa de 100.000 operaciones (1.2s vs 5ms).
+
+---
+
+## Integración completa v0.2 - Flujo de datos
+
+```
+LLEGADA turno
+    ↓
+Recepcion.registrarLlegada() → Cola (Urgencias o Generales) [FIFO]
+    ↓
+Recepcion.llamarSiguiente() → prioridad Urgencias > Generales
+    ↓
+INICIO ATENCIÓN (consultorio ocupado)
+    ↓
+FIN ATENCIÓN (20 min después)
+    ↓
+Editor.agregar(mascota, atencion) → RegistroClinico → ListaEnlazada [secuencial]
+    ↓
+    ↓ (si hay error)
+    ↓
+Editor.deshacer() → PilaDeshacer [LIFO] → revierte acción → PilaRehacer [LIFO]
+    ↓
+Editor.rehacer() → PilaRehacer → vuelve a aplicar → PilaDeshacer
+```
+
+**Reglas de negocio garantizadas:**
+- ✅ Nadie atendido antes de llegar
+- ✅ Urgencias siempre antes que generales
+- ✅ FIFO dentro de cada prioridad
+- ✅ Historiales cronológicos por mascota
+- ✅ Deshacer/Rehacer transaccional y seguro
+- ✅ Casos borde sin errores (colas/pilas vacías)

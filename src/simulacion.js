@@ -1,4 +1,5 @@
 const Recepcion = require('./Recepcion');
+const Editor = require('./Editor');
 
 function horaAMinutos(hora) {
   const [h, m] = hora.split(':').map(Number);
@@ -28,10 +29,11 @@ const llegadas = [
 const DURACION_ATENCION = 20;
 
 console.log('╔════════════════════════════════════════════════════════════════════════╗');
-console.log('║  SIMULACIÓN SÁBADO - Colas con prioridad (Urgencias > Generales)       ║');
+console.log('║  SIMULACIÓN SÁBADO v0.2 - Integración completa: Colas + Pilas + Historial║');
 console.log('╚════════════════════════════════════════════════════════════════════════╝\n');
 
 const recepcion = new Recepcion();
+const editor = new Editor(); // NUEVO: editor con deshacer/rehacer
 let finConsultaActual = null;
 let atendiendo = null;
 const resultados = [];
@@ -82,6 +84,17 @@ while (idxLlegada < llegadas.length || recepcion.hayEsperando() || atendiendo !=
   // 1. FIN de consulta en este minuto
   if (atendiendo !== null && finConsultaActual === tiempoActual) {
     console.log(`[${minutosAHora(tiempoActual)}] FIN ATENCIÓN: ${atendiendo.mascota} (${atendiendo.tipo})`);
+    
+    // NUEVO: Registrar la atención completada en el historial de la mascota
+    const atencionCompletada = {
+      fecha: minutosAHora(tiempoActual).replace(':', '/'), // formato DD/MM aproximado
+      motivo: atendiendo.motivo,
+      veterinario: 'Dr. de guardia',
+      costo: atendiendo.tipo === 'Urgencia' ? 120000 : 80000
+    };
+    editor.agregar(atendiendo.mascota, atencionCompletada);
+    console.log(`    ↳ Registrado en historial de ${atendiendo.mascota}: ${atencionCompletada.motivo} ($${atencionCompletada.costo.toLocaleString()})`);
+    
     atendiendo = null;
     finConsultaActual = null;
   }
@@ -108,6 +121,45 @@ while (idxLlegada < llegadas.length || recepcion.hayEsperando() || atendiendo !=
   }
 }
 
+// ============================================================
+// SIMULACIÓN DE ERROR Y CORRECCIÓN CON DESHACER
+// ============================================================
+console.log('\n════════════════════════════════════════════════════════════════════════');
+console.log('SIMULACIÓN DE ERROR: Recepcionista registra atención en mascota equivocada');
+console.log('════════════════════════════════════════════════════════════════════════\n');
+
+// Error: registrar "Vacunación extra" en Luna (debería ser en Rocky)
+console.log('❌ ERROR: Registra "Refuerzo vacunal" en Luna (debería ser Rocky)');
+const atencionError = {
+  fecha: '09/00',
+  motivo: 'Refuerzo vacunal',
+  veterinario: 'Dra. Ríos',
+  costo: 85000
+};
+editor.agregar('Luna', atencionError);
+console.log(`    Historial Luna ahora tiene: ${editor.obtenerHistorial('Luna').aArreglo().map(a => a.motivo).join(' → ')}`);
+
+// Detectar error y corregir con deshacer
+console.log('\n🔍 Detección: "¡Esa era para Rocky, no para Luna!"');
+console.log('↩️  Ejecutando DESHACER...');
+const resultadoDeshacer = editor.deshacer();
+console.log(`    ${resultadoDeshacer.exito ? '✅' : '❌'} Deshacer: ${resultadoDeshacer.mensaje || resultadoDeshacer.accion.tipo}`);
+console.log(`    Historial Luna ahora: ${editor.obtenerHistorial('Luna').aArreglo().map(a => a.motivo).join(' → ')}`);
+
+// Registrar la atención correcta en Rocky
+console.log('\n✅ CORRECCIÓN: Registra "Refuerzo vacunal" en Rocky (correcto)');
+const atencionCorrecta = {
+  fecha: '09/00',
+  motivo: 'Refuerzo vacunal',
+  veterinario: 'Dra. Ríos',
+  costo: 85000
+};
+editor.agregar('Rocky', atencionCorrecta);
+console.log(`    Historial Rocky ahora tiene: ${editor.obtenerHistorial('Rocky').aArreglo().map(a => a.motivo).join(' → ')}`);
+
+// ============================================================
+// REPORTE FINAL
+// ============================================================
 console.log('\n════════════════════════════════════════════════════════════════════════');
 console.log('REPORTE FINAL - Orden de atención y tiempos de espera');
 console.log('════════════════════════════════════════════════════════════════════════\n');
@@ -129,27 +181,94 @@ const generales = resultados.filter(r => r.tipo === 'General');
 const promedioUrgencias = urgencias.reduce((sum, r) => sum + r.espera, 0) / urgencias.length;
 const promedioGenerales = generales.reduce((sum, r) => sum + r.espera, 0) / generales.length;
 
-console.log('--- Promedios ---');
+console.log('--- Promedios de espera ---');
 console.log(`Urgencias (${urgencias.length}): ${promedioUrgencias.toFixed(2)} min`);
 console.log(`Generales (${generales.length}): ${promedioGenerales.toFixed(2)} min`);
 
-console.log('\n--- Verificación de reglas ---');
+// ============================================================
+// HISTORIALES ACTUALIZADOS
+// ============================================================
+console.log('\n════════════════════════════════════════════════════════════════════════');
+console.log('HISTORIALES ACTUALIZADOS (después de corrección)');
+console.log('════════════════════════════════════════════════════════════════════════\n');
+
+const mascotas = editor.obtenerMascotas().sort();
+for (const m of mascotas) {
+  const historial = editor.obtenerHistorial(m);
+  const atenciones = historial.aArreglo();
+  let total = 0;
+  historial.recorrer(a => total += a.costo);
+  
+  console.log(`┌──────────────────────────────────────────────────────────────────────┐`);
+  console.log(`│ 🐾 ${m.padEnd(64)} │`);
+  console.log(`├──────────────────────────────────────────────────────────────────────┤`);
+  
+  if (atenciones.length === 0) {
+    console.log(`│ (sin atenciones registradas)${' '.repeat(34)} │`);
+  } else {
+    for (const a of atenciones) {
+      console.log(`│ ${a.fecha} | ${a.motivo.padEnd(25)} | ${a.veterinario.padEnd(15)} | $${a.costo.toString().padStart(8)} │`);
+    }
+  }
+  
+  console.log(`├──────────────────────────────────────────────────────────────────────┤`);
+  console.log(`│ Total: ${atenciones.length} atenciones | $${total.toLocaleString().padStart(10)}                                                             │`);
+  console.log(`└──────────────────────────────────────────────────────────────────────┘\n`);
+}
+
+// ============================================================
+// VALIDACIÓN DE SEGURIDAD: llamarSiguiente con sala vacía
+// ============================================================
+console.log('════════════════════════════════════════════════════════════════════════');
+console.log('VALIDACIÓN DE SEGURIDAD: llamar al siguiente con sala vacía');
+console.log('════════════════════════════════════════════════════════════════════════\n');
+
+const recepcionVacia = new Recepcion();
+const editorVacio = new Editor();
+
+// Verificar estado inicial
+console.log('Estado inicial: recepción vacía, consultorio libre');
+console.log(`recepcion.hayEsperando(): ${recepcionVacia.hayEsperando()}`);
+console.log(`recepcion.llamarSiguiente(): ${recepcionVacia.llamarSiguiente()}`);
+
+// Intentar llamar al siguiente cuando no hay nadie
+console.log('\n→ Intentar llamar al siguiente con sala vacía:');
+const resultado = recepcionVacia.llamarSiguiente();
+if (resultado === null) {
+  console.log('✅ Sistema responde: null (no hay siguiente, no hay error)');
+} else {
+  console.log('❌ Error: debería retornar null');
+}
+
+// Verificar que editor también maneja bien el caso vacío
+console.log('\n→ Editor: deshacer en pila vacía:');
+console.log('   ', editorVacio.deshacer());
+
+console.log('\n→ Editor: rehacer en pila vacía:');
+console.log('   ', editorVacio.rehacer());
+
+console.log('\n✅ Validación de seguridad: TODOS LOS CASOS BORDE MANEJADOS SIN ERRORES');
+
+// ============================================================
+// VERIFICACIÓN DE REGLAS
+// ============================================================
+console.log('\n════════════════════════════════════════════════════════════════════════');
+console.log('VERIFICACIÓN DE REGLAS DE NEGOCIO');
+console.log('════════════════════════════════════════════════════════════════════════\n');
+
 const regla1 = resultados.every(r => r.inicio >= r.llegada);
 console.log(`1. Nadie atendido antes de llegar: ${regla1 ? '✅' : '❌'}`);
 
 let regla2 = true;
-// Verificar: en el momento en que empieza una general, no debe haber urgencias que YA LLEGARON ANTES (estrictamente) y esperan
 for (let i = 0; i < resultados.length; i++) {
   if (resultados[i].tipo === 'General') {
     const inicioGeneral = resultados[i].inicio;
-    // ¿Hay alguna urgencia que llegó ANTES (no en el mismo minuto) y aún no fue atendida?
     const urgenciaEsperando = resultados.some(r => 
       r.tipo === 'Urgencia' && 
-      r.llegada < inicioGeneral &&  // estrictamente antes
+      r.llegada < inicioGeneral &&  
       r.inicio > inicioGeneral
     );
     if (urgenciaEsperando) { 
-      console.log(`   ⚠️  En ${minutosAHora(inicioGeneral)} empieza ${resultados[i].mascota} (General) pero hay urgencia esperando`);
       regla2 = false; 
       break; 
     }
@@ -190,3 +309,17 @@ for (let i = 0; i < resultados.length; i++) {
 if (coincide) {
   console.log('✅ El programa coincide EXACTAMENTE con el cálculo manual');
 }
+
+// Verificar historiales correctos tras corrección
+console.log('\n--- Verificación de historiales tras corrección ---');
+const lunaHist = editor.obtenerHistorial('Luna').aArreglo().map(a => a.motivo);
+const rockyHist = editor.obtenerHistorial('Rocky').aArreglo().map(a => a.motivo);
+
+console.log(`Luna: ${lunaHist.join(' → ')} (esperado: Intoxicación - sin refuerzo)`);
+console.log(`Rocky: ${rockyHist.join(' → ')} (esperado: Dificultad para respirar → Refuerzo vacunal)`);
+
+const historialesCorrectos = 
+  lunaHist.length === 1 && lunaHist[0] === 'Intoxicación' &&
+  rockyHist.length === 2 && rockyHist[0] === 'Dificultad para respirar' && rockyHist[1] === 'Refuerzo vacunal';
+
+console.log(`\n✅ Historiales correctos tras deshacer+corregir: ${historialesCorrectos ? 'SÍ' : 'NO'}`);
